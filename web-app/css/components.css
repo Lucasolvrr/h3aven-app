@@ -1102,3 +1102,6 @@ textarea.ie-field { resize: none; overflow: hidden; }
 
 :root[data-theme='light'] .folder.empty-art { filter: drop-shadow(0 16px 26px rgb(22 28 45 / 0.14)); }
 :root[data-theme='light'] :is(.input, .select, .textarea, .set-input):focus { border-color: rgb(var(--focus) / 0.55); background: var(--surface); box-shadow: 0 0 0 3px rgb(var(--focus) / 0.12); }
+/* The selected site filter: a raised white chip, not a graphite block */
+:root[data-theme='light'] .site-pill[aria-pressed='true'] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px rgb(25 28 34 / 0.08), 0 1px 3px rgb(22 28 45 / 0.08); }
+:root[data-theme='light'] .site-pill[aria-pressed='true'] .count { color: var(--text-3); }
