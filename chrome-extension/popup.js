@@ -228,6 +228,22 @@ function showPage(tab) {
   }
 }
 
+// --- menus: open toward the free space -------------------------------------------------
+// The popup is only as tall as its content, and a menu hanging past it would
+// make Chrome grow the window while it's open. So a menu opens below its field
+// when there's room, otherwise above, and its list gets only the space left.
+
+function placeMenu(anchor, menu, list) {
+  const SEARCH = 44;
+  const GAP = 12;
+  const rect = anchor.getBoundingClientRect();
+  const below = window.innerHeight - rect.bottom - GAP - SEARCH;
+  const above = rect.top - GAP - SEARCH;
+  const up = below < 160 && above > below;
+  menu.classList.toggle('opens-up', up);
+  list.style.maxHeight = `${Math.max(120, Math.min(228, up ? above : below))}px`;
+}
+
 // --- tag field ------------------------------------------------------------------------
 
 const MAX_VISIBLE_CHIPS = 2;
@@ -379,6 +395,7 @@ function createTagSelect() {
   function open(initial = '') {
     search.value = initial;
     active = 0;
+    placeMenu(trigger, menu, list);
     renderList();
     menu.classList.remove('hidden');
     trigger.setAttribute('aria-expanded', 'true');
@@ -553,10 +570,7 @@ function createCollectionPicker() {
 
   function open() {
     search.value = '';
-    // The menu opens upward; keep the search field inside the popup by giving
-    // the list only the room left above the trigger (minus the field itself).
-    const room = trigger.getBoundingClientRect().top - 12 - 44;
-    list.style.maxHeight = `${Math.max(120, Math.min(228, room))}px`;
+    placeMenu(trigger, menu, list);
     render();
     active = Math.max(0, visible.indexOf(selected));
     highlight();

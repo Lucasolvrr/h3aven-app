@@ -224,17 +224,16 @@ body.popup { width: 380px; background: var(--panel); }
 .select-trigger:hover, .select-trigger[aria-expanded="true"] { background: var(--field); }
 .chevron { flex: none; color: var(--text-2); transition: transform 160ms var(--ease); }
 .select-trigger[aria-expanded="true"] .chevron { transform: rotate(180deg); }
-/* Opens upward: there is room above the collection row, and a menu hanging
-   below the content would make Chrome grow the popup window while it's open. */
 .select-menu {
-  bottom: calc(100% + 4px);
+  top: calc(100% + 4px);
   right: auto;
   width: 290px;
   max-height: none;
   overflow: hidden;
   padding: 0;
-  animation-name: menu-up;
 }
+/* placeMenu() flips a menu above its field when there's no room below. */
+.menu.opens-up { top: auto; bottom: calc(100% + 6px); animation-name: menu-up; }
 @keyframes menu-up { from { transform: translateY(4px) scale(0.98); opacity: 0; } }
 .select-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--border-strong); color: var(--text-3); }
 .select-search input {
