@@ -604,17 +604,53 @@ function createCollectionPicker() {
   };
 }
 
+// --- embedded card vs. popup ------------------------------------------------------------
+// background.js shows this page inside the current tab (an iframe card, see
+// panel-inject.js) and passes the tab in the URL. Opened as a regular popup
+// (pages where the card can't be shown), it reads the active tab itself.
+
+const PARAMS = new URLSearchParams(location.search);
+const EMBEDDED = PARAMS.get('embed') === '1' && window.parent !== window;
+
+function closePanel() {
+  if (EMBEDDED) window.parent.postMessage({ type: 'h3aven:close' }, '*');
+  else window.close();
+}
+
+async function currentTab() {
+  if (EMBEDDED) return { url: PARAMS.get('url') || '', title: PARAMS.get('title') || '', favIconUrl: PARAMS.get('icon') || '' };
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab;
+}
+
+/** Tells the page the card has content, so it fades in and takes focus. */
+function announceReady() {
+  if (EMBEDDED) window.parent.postMessage({ type: 'h3aven:ready' }, '*');
+}
+
+if (EMBEDDED) {
+  document.body.classList.add('is-embedded');
+  // The card fits its content: report the height whenever it changes.
+  new ResizeObserver(() => {
+    window.parent.postMessage({ type: 'h3aven:height', height: document.body.getBoundingClientRect().height }, '*');
+  }).observe(document.body);
+  // Escape that no field used closes the card, as it would a popup.
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !event.defaultPrevented) closePanel();
+  });
+}
+
 // --- main -----------------------------------------------------------------------------
 
 $('connect-btn').addEventListener('click', async () => {
   // The app signs the person in (if needed) and hands this extension a session of its own.
   await chrome.tabs.create({ url: `${APP_URL}#/connect` });
-  window.close();
+  closePanel();
 });
 
 $('open-app-btn').addEventListener('click', async () => {
   await chrome.tabs.create({ url: APP_URL });
-  window.close();
+  closePanel();
 });
 
 $('disconnect-btn').addEventListener('click', async () => {
@@ -630,6 +666,7 @@ async function main() {
   ]);
   if (!refreshToken) {
     showConnect();
+    announceReady();
     return;
   }
 
@@ -637,7 +674,7 @@ async function main() {
   $('form-view').classList.remove('hidden');
   $('account').textContent = email ? `Saving to ${email}` : 'Connected';
 
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const tab = await currentTab();
   showPage(tab);
   $('title-input').addEventListener('input', (event) => setHeading(event.target.value.trim()));
 
@@ -645,6 +682,7 @@ async function main() {
   const tagField = createTagField({ onSubmit: () => form.requestSubmit() });
   const picker = createCollectionPicker();
   $('save-btn').focus();
+  announceReady();
 
   let session = null;
   let library = { tags: [], categories: [], subcategories: [], schemaReady: false };
@@ -692,7 +730,7 @@ async function main() {
         collection: picker.value(),
       });
       setStatus('Saved to h3aven', 'ok');
-      setTimeout(() => window.close(), 800);
+      setTimeout(closePanel, 800);
     } catch (error) {
       setStatus(error.message, 'error');
       button.disabled = false;
