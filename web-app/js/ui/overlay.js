@@ -139,6 +139,37 @@ export function closeMenu() {
  *   input: { placeholder, onSubmit(value) } — a text field; onSubmit may return an item to add above it
  *   heading / separator
  */
+/**
+ * A small radiogroup of icon buttons, e.g. Theme: sun / moon.
+ * options: [{ value, icon, label }]; onChange(value) after each pick.
+ */
+export function iconToggle({ label, value, options, onChange }) {
+  const group = h('div', { class: 'menu-seg', role: 'radiogroup', 'aria-label': label });
+  const pick = (radio, option) => {
+    for (const other of group.children) {
+      other.setAttribute('aria-checked', String(other === radio));
+      other.tabIndex = other === radio ? 0 : -1;
+    }
+    onChange(option.value);
+  };
+  for (const option of options) {
+    const on = option.value === value;
+    const radio = h('button', { type: 'button', role: 'radio', class: 'menu-seg-option', 'aria-checked': String(on), 'aria-label': option.label, tabindex: on ? '0' : '-1', dataset: { tip: option.label } }, iconEl(option.icon, 16));
+    radio.addEventListener('click', () => pick(radio, option));
+    group.append(radio);
+  }
+  group.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const radios = [...group.children];
+    const step = event.key === 'ArrowRight' ? 1 : -1;
+    const next = radios[(radios.indexOf(document.activeElement) + step + radios.length) % radios.length];
+    next.focus();
+    next.click();
+  });
+  return group;
+}
+
 export function openMenu(anchor, items, { align = 'start', className = '' } = {}) {
   closeMenu();
   const menu = h('div', { class: `menu${className ? ` ${className}` : ''}`, role: 'menu' });
@@ -146,6 +177,9 @@ export function openMenu(anchor, items, { align = 'start', className = '' } = {}
   const renderItem = (item) => {
     if (item.separator) return h('div', { class: 'menu-sep', role: 'separator' });
     if (item.heading) return h('div', { class: 'menu-label' }, item.heading);
+    // segmented: { label, value, options, onChange } — a labelled row of icon
+    // toggles (Theme: sun / moon); the menu stays open.
+    if (item.segmented) return h('div', { class: 'menu-row' }, h('span', { class: 'menu-row-label' }, item.segmented.label), iconToggle(item.segmented));
     if (item.input) {
       const field = h('input', { class: 'menu-input', type: 'text', placeholder: item.input.placeholder, 'aria-label': item.input.placeholder, autocomplete: 'off', maxlength: '40' });
       const row = h('label', { class: 'menu-input-row' }, iconEl('plus', 14), field);
@@ -210,7 +244,7 @@ export function openMenu(anchor, items, { align = 'start', className = '' } = {}
   menu.addEventListener('keydown', (event) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     event.preventDefault();
-    const buttons = [...menu.querySelectorAll('.menu-item:not(:disabled)')];
+    const buttons = [...menu.querySelectorAll('.menu-item:not(:disabled), .menu-seg-option[aria-checked="true"]')];
     const index = buttons.indexOf(document.activeElement);
     const next = event.key === 'ArrowDown' ? (index + 1) % buttons.length : (index - 1 + buttons.length) % buttons.length;
     buttons[next]?.focus();

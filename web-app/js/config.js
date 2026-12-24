@@ -26,6 +26,7 @@ export const STORAGE = {
   accounts: 'h3aven.accounts',
   activeAccount: 'h3aven.accounts.active',
   addingFrom: 'h3aven.accounts.adding-from',
+  theme: 'h3aven.theme',
 };
 
 // The interface is written in English, so dates and numbers are formatted to match it.

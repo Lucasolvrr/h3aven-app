@@ -6,6 +6,7 @@
 import { STORAGE } from '../config.js';
 import { h, plural, copyText, formatNumber, ambientMotion } from '../lib/dom.js';
 import { iconEl } from '../lib/icons.js';
+import { currentTheme, setTheme, THEME_OPTIONS } from '../lib/theme.js';
 import { siteGroups, inSiteGroup } from '../lib/sites.js';
 import { faviconFor } from '../lib/url.js';
 import { folderColor, colorVars, FOLDER_COLORS } from '../lib/colors.js';
@@ -25,7 +26,7 @@ import { passwordStrength } from './password-strength.js';
 import { actionSwap } from './action-swap.js';
 import { inlineEdit } from './inline-edit.js';
 import { selection } from './selection.js';
-import { openMenu, toast, attempt, hasOpenModal } from './overlay.js';
+import { openMenu, iconToggle, toast, attempt, hasOpenModal } from './overlay.js';
 import { openConnectDialog, connectDialogOwner } from './connect.js';
 import { PASSWORD_MIN, hasPassword } from './auth.js';
 import {
@@ -942,6 +943,7 @@ function settingsView(ctx) {
   const appearance = group(
     'Appearance',
     'How h3aven looks and moves.',
+    row('Theme', 'Light or dark. Also in the account menu.', iconToggle({ label: 'Theme', value: currentTheme(), options: THEME_OPTIONS, onChange: setTheme })),
     row(
       'Background animation',
       'The moving letters behind page titles and the rotating search hint. Off automatically when your system asks for reduced motion.',

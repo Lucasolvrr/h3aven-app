@@ -4,6 +4,7 @@
 import { APP_NAME, STORAGE } from '../config.js';
 import { h, readJson, writeJson, plural, formatNumber } from '../lib/dom.js';
 import { iconEl } from '../lib/icons.js';
+import { currentTheme, setTheme, THEME_OPTIONS } from '../lib/theme.js';
 import { folderColor, colorVars, tileColor, tileOf } from '../lib/colors.js';
 import { state, select, subscribe, displayName, setFavorite, deleteBookmarks, addTagToBookmarks, moveCategory } from '../data/store.js';
 import { renderView, grid } from './views.js';
@@ -420,6 +421,15 @@ export function mountShell(app) {
           { separator: true },
           { label: 'Add an existing account', onSelect: app.addAccount },
           { label: `Sign out of ${name}`, onSelect: app.signOut },
+          { separator: true },
+          {
+            segmented: {
+              label: 'Theme',
+              value: currentTheme(),
+              options: THEME_OPTIONS,
+              onChange: setTheme,
+            },
+          },
         ],
         { className: 'account-menu' }
       );
