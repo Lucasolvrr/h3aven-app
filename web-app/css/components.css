@@ -1087,8 +1087,6 @@ textarea.ie-field { resize: none; overflow: hidden; }
 :root[data-theme='light'] .sb-row.is-active,
 :root[data-theme='light'] .sb-pill { background: var(--accent-soft); }
 :root[data-theme='light'] .sb-nav .sb-row.is-active { background: none; } /* the gliding pill is the highlight */
-:root[data-theme='light'] .sb-row.is-active .icon,
-:root[data-theme='light'] .sb-nav .sb-row.is-active .icon { color: var(--accent); }
 :root[data-theme='light'] .sb-avatar { background: var(--lilac-soft); color: var(--lilac); }
 :root[data-theme='light'] .menu-item .menu-tick { color: var(--accent); }
 :root[data-theme='light'] .seg-option[aria-current='page'] .seg-badge,
