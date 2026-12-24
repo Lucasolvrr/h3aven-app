@@ -54,42 +54,56 @@ body.popup { width: 380px; background: var(--panel); }
 .text { margin: 0 0 16px; color: var(--text-2); font-size: 13px; }
 .text.is-error { color: var(--danger); }
 
-/* Tag field: chips + free text, like an "add people" field */
-.combo { position: relative; margin-bottom: 18px; }
-.chip-field {
+/* Tag field: a multi-select. Chosen tags show as chips in the field (+N past
+   two); its list opens with a search field in focus. */
+.ms { position: relative; margin-bottom: 18px; }
+.ms-trigger {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  width: 100%;
   min-height: 48px;
-  padding: 7px 12px;
+  padding: 0 40px 0 12px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--field);
-  cursor: text;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   transition: border-color 120ms var(--ease);
 }
-.chip-field:focus-within { border-color: var(--border-strong); }
-.chips { display: contents; list-style: none; margin: 0; padding: 0; }
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
+.ms-trigger:hover, .ms-trigger[aria-expanded="true"] { border-color: var(--border-strong); }
+.ms-trigger .chevron { position: absolute; right: 14px; }
+.ms.has-value .ms-trigger .chevron { display: none; }
+.ms-values { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; overflow: hidden; }
+.ms-placeholder { color: var(--text-3); font-size: 14px; }
+.ms-chip {
+  flex: none;
+  max-width: 9rem;
   height: 28px;
-  padding: 0 4px 0 10px;
+  padding: 0 10px;
   border-radius: 999px;
   background: var(--surface-2);
   font-size: 13px;
-  animation: chip-in 160ms var(--ease);
+  line-height: 28px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.chip.is-marked { background: var(--hover); box-shadow: 0 0 0 1px var(--border-strong); }
-.chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chip-remove {
+.ms-chip.is-new { animation: chip-in 220ms cubic-bezier(0.2, 1.2, 0.35, 1); }
+@keyframes chip-in { from { transform: scale(0.9); opacity: 0; filter: blur(4px); } }
+.ms-count { flex: none; height: 28px; padding: 0 9px; border-radius: 999px; background: var(--hover); color: var(--text-2); font-size: 12.5px; line-height: 28px; animation: count-roll 180ms var(--ease); }
+@keyframes count-roll { from { transform: translateY(40%); opacity: 0; } }
+.ms-clear {
+  position: absolute;
+  top: 50%;
+  right: 10px;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
   padding: 0;
   border: 0;
   border-radius: 999px;
@@ -97,23 +111,27 @@ body.popup { width: 380px; background: var(--panel); }
   color: var(--text-3);
   cursor: pointer;
 }
-.chip-remove:hover { color: var(--text); background: var(--hover); }
-@keyframes chip-in { from { transform: scale(0.8); opacity: 0; } }
-.chip-input {
-  flex: 1;
-  min-width: 90px;
-  height: 32px;
-  padding: 0 2px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-  outline: none;
+.ms-clear:hover { background: var(--hover); color: var(--text); }
+.ms-menu { top: calc(100% + 6px); padding: 0; max-height: none; overflow: hidden; animation-name: menu-in; }
+.ms-option { gap: 10px; }
+.ms-box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 5px;
+  color: transparent;
+  transition: background 120ms var(--ease), border-color 120ms var(--ease);
 }
-.chip-input::placeholder { color: var(--text-3); }
+.ms-box path { stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset 220ms var(--ease); }
+.ms-option.is-checked .ms-box { background: var(--text); border-color: var(--text); color: #111; }
+.ms-option.is-checked .ms-box path { stroke-dashoffset: 0; }
+.ms-box-new { border-style: dashed; color: var(--text-2); }
+.ms-box-new path { stroke-dasharray: none; stroke-dashoffset: 0; }
 
-/* Floating menus (tag suggestions, collection picker) */
+/* Floating menus (tags, collection picker) */
 .menu {
   position: absolute;
   z-index: 10;
@@ -131,7 +149,6 @@ body.popup { width: 380px; background: var(--panel); }
   animation: menu-in 120ms var(--ease);
 }
 @keyframes menu-in { from { transform: translateY(-4px) scale(0.98); opacity: 0; } }
-.suggestions { top: calc(100% + 6px); }
 .option {
   display: flex;
   align-items: center;
@@ -265,7 +282,8 @@ body.popup { width: 380px; background: var(--panel); }
 .btn-ghost { border: 1px solid var(--border-strong); background: var(--field); color: var(--text); }
 .btn-ghost:hover:not(:disabled) { background: var(--hover); }
 .btn:focus-visible,
-.chip-remove:focus-visible,
+.ms-trigger:focus-visible,
+.ms-clear:focus-visible,
 .select-trigger:focus-visible,
 .link:focus-visible { outline: 2px solid rgba(250, 250, 250, 0.7); outline-offset: 2px; }
 

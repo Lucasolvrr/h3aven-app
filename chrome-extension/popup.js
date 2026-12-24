@@ -230,183 +230,238 @@ function showPage(tab) {
 
 // --- tag field ------------------------------------------------------------------------
 
-function createTagField({ onSubmit }) {
-  const input = $('tag-input');
-  const list = $('chips');
-  const menu = $('tag-suggestions');
-  let tags = [];
+const MAX_VISIBLE_CHIPS = 2;
+const CHECK_PATH = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+
+/**
+ * Tags as a multi-select (in the style of uiarc's): the field shows the chosen
+ * tags as chips, with a +N count past two. It opens a list of every tag with a
+ * search field in focus; typing narrows the list or offers to create the tag,
+ * Enter or a click toggles, and the list stays open to pick several.
+ */
+function createTagSelect() {
+  const root = $('tag-select');
+  const trigger = $('tag-trigger');
+  const values = $('tag-values');
+  const summary = $('tag-summary');
+  const clear = $('tag-clear');
+  const menu = $('tag-menu');
+  const search = $('tag-search');
+  const list = $('tag-options');
+  const live = $('tag-live');
   let known = [];
-  let options = [];
-  let active = -1;
-  let marked = false;
+  let selected = [];
+  let rows = []; // [{ name, isNew }] as shown
+  let active = 0;
 
   const clean = (value) => value.trim().replace(/^#+/, '').replace(/\s+/g, ' ').slice(0, 40);
-  const has = (name) => tags.some((t) => t.toLowerCase() === name.toLowerCase());
+  const isSelected = (name) => selected.some((tag) => tag.toLowerCase() === name.toLowerCase());
+  const announce = (text) => {
+    live.textContent = live.textContent === text ? `${text} ` : text;
+  };
 
-  function renderChips() {
-    list.replaceChildren(
-      ...tags.map((name, index) => {
-        const chip = el('li', `chip${marked && index === tags.length - 1 ? ' is-marked' : ''}`);
-        chip.append(el('span', 'chip-text', name));
-        const remove = el('button', 'chip-remove');
-        remove.type = 'button';
-        remove.setAttribute('aria-label', `Remove ${name}`);
-        remove.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
-        remove.addEventListener('click', () => {
-          tags.splice(index, 1);
-          renderChips();
-          input.focus();
-        });
-        chip.append(remove);
-        return chip;
-      })
+  // --- the field ---
+
+  function paintField() {
+    const shown = selected.slice(0, MAX_VISIBLE_CHIPS);
+    const rest = selected.length - shown.length;
+    const previous = new Set([...values.querySelectorAll('.ms-chip')].map((chip) => chip.dataset.name));
+    values.replaceChildren(
+      ...(selected.length
+        ? [
+            ...shown.map((name) => {
+              const chip = el('span', `ms-chip${previous.has(name) ? '' : ' is-new'}`, name);
+              chip.dataset.name = name;
+              return chip;
+            }),
+            rest > 0 ? el('span', 'ms-count', `+${rest}`) : null,
+          ].filter(Boolean)
+        : [el('span', 'ms-placeholder', 'Add tags')])
     );
+    summary.textContent = selected.length ? selected.join(', ') : 'none selected';
+    clear.classList.toggle('hidden', !selected.length);
+    root.classList.toggle('has-value', Boolean(selected.length));
   }
 
-  function add(raw) {
-    const name = clean(raw);
-    if (!name || has(name)) return;
-    // Prefer the spelling of an existing tag.
-    tags.push(known.find((t) => t.toLowerCase() === name.toLowerCase()) || name);
-    marked = false;
-    renderChips();
+  // --- the list ---
+
+  function computeRows() {
+    const query = clean(search.value);
+    const q = fold(query);
+    // Every known tag plus new ones picked here, so a fresh tag can be unticked.
+    const pool = [...known, ...selected.filter((name) => !known.some((k) => k.toLowerCase() === name.toLowerCase()))];
+    if (!q) {
+      // Chosen first, then the rest A–Z.
+      const chosen = pool.filter(isSelected);
+      const others = pool.filter((name) => !isSelected(name)).sort((a, b) => a.localeCompare(b));
+      return [...chosen, ...others].map((name) => ({ name, isNew: false }));
+    }
+    const scored = [];
+    for (const name of pool) {
+      const f = fold(name);
+      const score = f.startsWith(q) ? 0 : f.split(/[\s/&-]+/).some((word) => word.startsWith(q)) ? 1 : f.includes(q) ? 2 : -1;
+      if (score >= 0) scored.push({ name, score });
+    }
+    scored.sort((a, b) => a.score - b.score || a.name.localeCompare(b.name));
+    const matches = scored.map(({ name }) => ({ name, isNew: false }));
+    const exact = pool.some((name) => fold(name) === q);
+    return exact ? matches : [{ name: query, isNew: true }, ...matches];
   }
 
-  function close() {
-    menu.classList.add('hidden');
-    input.setAttribute('aria-expanded', 'false');
-    input.removeAttribute('aria-activedescendant');
-    options = [];
-    active = -1;
-  }
-
-  function renderMenu() {
-    const query = clean(input.value).toLowerCase();
-    if (!query) return close();
-    const matches = known
-      .filter((name) => !has(name))
-      .filter((name) => name.toLowerCase().split(/[\s/-]+/).some((word) => word.startsWith(query)) || name.toLowerCase().startsWith(query))
-      .slice(0, 6);
-    options = matches.map((name) => ({ name, isNew: false }));
-    if (!has(query) && !known.some((name) => name.toLowerCase() === query)) options.push({ name: clean(input.value), isNew: true });
-    if (!options.length) return close();
-    active = 0;
-    menu.replaceChildren(
-      ...options.map((option, index) => {
-        const item = el('li', `option${option.isNew ? ' option-new' : ''}`);
+  function renderList() {
+    rows = computeRows();
+    if (active >= rows.length) active = Math.max(0, rows.length - 1);
+    if (!rows.length) {
+      list.replaceChildren(el('li', 'option-empty', 'No tags yet. Type to create one.'));
+      search.removeAttribute('aria-activedescendant');
+      return;
+    }
+    list.replaceChildren(
+      ...rows.map((row, index) => {
+        const checked = !row.isNew && isSelected(row.name);
+        const item = el('li', `option ms-option${checked ? ' is-checked' : ''}`);
         item.id = `tag-option-${index}`;
         item.setAttribute('role', 'option');
-        if (option.isNew) {
-          item.append('Create ');
-          item.append(el('b', '', `“${option.name}”`));
+        item.setAttribute('aria-selected', String(checked));
+        if (row.isNew) {
+          const plus = el('span', 'ms-box ms-box-new');
+          plus.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+          item.append(plus, el('span', 'option-label', ''));
+          item.lastChild.append('Create ', el('b', '', `\u201C${row.name}\u201D`));
         } else {
-          item.textContent = option.name;
+          const box = el('span', 'ms-box');
+          box.innerHTML = CHECK_PATH;
+          item.append(box, el('span', 'option-label', row.name));
         }
-        // mousedown, not click: keeps focus in the field.
+        // mousedown, not click: keeps focus in the search field.
         item.addEventListener('mousedown', (event) => {
           event.preventDefault();
-          choose(index);
+          active = index;
+          toggle(index);
         });
         return item;
       })
     );
-    menu.classList.remove('hidden');
-    input.setAttribute('aria-expanded', 'true');
     highlight();
   }
 
   function highlight() {
-    [...menu.children].forEach((item, index) => {
-      item.classList.toggle('is-active', index === active);
-      item.setAttribute('aria-selected', String(index === active));
-    });
-    if (active >= 0) {
-      input.setAttribute('aria-activedescendant', `tag-option-${active}`);
-      menu.children[active]?.scrollIntoView({ block: 'nearest' });
+    [...list.children].forEach((item, index) => item.classList.toggle('is-active', index === active));
+    if (rows.length) {
+      search.setAttribute('aria-activedescendant', `tag-option-${active}`);
+      list.children[active]?.scrollIntoView({ block: 'nearest' });
     }
   }
 
-  function choose(index) {
-    add(options[index].name);
-    input.value = '';
-    close();
+  function toggle(index) {
+    const row = rows[index];
+    if (!row) return;
+    const name = clean(row.name);
+    if (!name) return;
+    if (row.isNew) {
+      if (!isSelected(name)) selected.push(name);
+      search.value = '';
+      active = 0;
+      announce(`${name} created and selected`);
+    } else if (isSelected(name)) {
+      selected = selected.filter((tag) => tag.toLowerCase() !== name.toLowerCase());
+      announce(`${name} removed`);
+    } else {
+      selected.push(name);
+      announce(`${name} selected`);
+    }
+    paintField();
+    renderList();
   }
 
-  input.addEventListener('input', () => {
-    marked = false;
-    if (input.value.includes(',')) {
-      const parts = input.value.split(',');
-      input.value = parts.pop();
-      parts.forEach(add);
+  // --- open / close ---
+
+  function open(initial = '') {
+    search.value = initial;
+    active = 0;
+    renderList();
+    menu.classList.remove('hidden');
+    trigger.setAttribute('aria-expanded', 'true');
+    search.setAttribute('aria-expanded', 'true');
+    search.focus();
+  }
+
+  function close({ focus = true } = {}) {
+    if (menu.classList.contains('hidden')) return;
+    menu.classList.add('hidden');
+    trigger.setAttribute('aria-expanded', 'false');
+    search.setAttribute('aria-expanded', 'false');
+    if (focus) trigger.focus();
+  }
+
+  trigger.addEventListener('mousedown', (event) => event.preventDefault());
+  trigger.addEventListener('click', () => (menu.classList.contains('hidden') ? open() : close()));
+  trigger.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      open();
+    } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && event.key !== ' ') {
+      // Start typing on the field: open with that letter already searched.
+      event.preventDefault();
+      open(event.key);
     }
-    renderChips();
-    renderMenu();
   });
 
-  input.addEventListener('keydown', (event) => {
-    const open = !menu.classList.contains('hidden');
-    if (event.key === 'ArrowDown' && open) {
+  clear.addEventListener('click', () => {
+    selected = [];
+    paintField();
+    if (!menu.classList.contains('hidden')) renderList();
+    announce('All tags cleared');
+    trigger.focus();
+  });
+
+  search.addEventListener('input', () => {
+    active = 0;
+    renderList();
+  });
+
+  search.addEventListener('keydown', (event) => {
+    const { key } = event;
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
       event.preventDefault();
-      active = (active + 1) % options.length;
+      if (!rows.length) return;
+      active = key === 'ArrowDown' ? (active + 1) % rows.length : (active - 1 + rows.length) % rows.length;
       highlight();
-    } else if (event.key === 'ArrowUp' && open) {
+    } else if (key === 'Enter' || (key === ',' && search.value.trim())) {
       event.preventDefault();
-      active = (active - 1 + options.length) % options.length;
-      highlight();
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      if (open && active >= 0) choose(active);
-      else if (input.value.trim()) {
-        add(input.value);
-        input.value = '';
-        close();
-      } else onSubmit();
-    } else if ((event.key === 'Tab' || event.key === ';') && input.value.trim()) {
-      event.preventDefault();
-      if (open && active >= 0) choose(active);
-      else {
-        add(input.value);
-        input.value = '';
-        close();
-      }
-    } else if (event.key === 'Backspace' && !input.value && tags.length) {
-      if (marked) {
-        tags.pop();
-        marked = false;
-      } else marked = true;
-      renderChips();
-    } else if (event.key === 'Escape' && (input.value || open)) {
-      // Clear first; only a second Escape closes the popup.
+      toggle(active);
+    } else if (key === 'Backspace' && !search.value && selected.length) {
+      const name = selected.pop();
+      announce(`${name} removed`);
+      paintField();
+      renderList();
+    } else if (key === 'Escape') {
+      // Clear first; a second Escape closes the list.
       event.preventDefault();
       event.stopPropagation();
-      input.value = '';
-      close();
+      if (search.value) {
+        search.value = '';
+        active = 0;
+        renderList();
+      } else close();
+    } else if (key === 'Tab') {
+      close({ focus: false });
     }
   });
 
-  input.addEventListener('blur', () => {
-    marked = false;
-    renderChips();
-    close();
+  root.addEventListener('focusout', (event) => {
+    if (!root.contains(event.relatedTarget)) close({ focus: false });
   });
-  $('chip-field').addEventListener('mousedown', (event) => {
-    if (event.target === event.currentTarget) {
-      event.preventDefault();
-      input.focus();
-    }
-  });
+
+  paintField();
 
   return {
     setKnown(names) {
       known = names;
+      if (!menu.classList.contains('hidden')) renderList();
     },
-    /** Every tag, including text typed but not yet turned into a chip. */
     values() {
-      if (input.value.trim()) {
-        add(input.value);
-        input.value = '';
-      }
-      return [...tags];
+      return [...selected];
     },
   };
 }
@@ -679,7 +734,7 @@ async function main() {
   $('title-input').addEventListener('input', (event) => setHeading(event.target.value.trim()));
 
   const form = $('save-form');
-  const tagField = createTagField({ onSubmit: () => form.requestSubmit() });
+  const tagField = createTagSelect();
   const picker = createCollectionPicker();
   $('save-btn').focus();
   announceReady();

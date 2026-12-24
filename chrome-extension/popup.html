@@ -24,25 +24,37 @@
   <form id="save-form" novalidate>
     <h1 class="panel-title" id="save-title">Save <span class="quoted" id="save-title-name">this page</span></h1>
 
-    <div class="combo" id="tag-combo">
-      <div class="chip-field" id="chip-field">
-        <ul class="chips" id="chips" aria-label="Tags"></ul>
-        <input
-          type="text"
-          id="tag-input"
-          class="chip-input"
-          placeholder="Add tags"
-          autocomplete="off"
-          spellcheck="false"
-          role="combobox"
-          aria-autocomplete="list"
-          aria-expanded="false"
-          aria-controls="tag-suggestions"
-          aria-describedby="tag-hint"
-        />
+    <!-- Tags: a multi-select (chips in the field, +N past two) whose list opens
+         with a search field in focus; typing filters, or creates a new tag. -->
+    <div class="ms" id="tag-select">
+      <span class="sr-only" id="tag-label">Tags</span>
+      <button type="button" class="ms-trigger" id="tag-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="tag-menu" aria-labelledby="tag-label tag-summary">
+        <span class="ms-values" id="tag-values" aria-hidden="true"></span>
+        <span class="sr-only" id="tag-summary">none selected</span>
+        <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <button type="button" class="ms-clear hidden" id="tag-clear" aria-label="Clear selections">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+      <div class="menu ms-menu hidden" id="tag-menu">
+        <div class="select-search">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <input
+            type="text"
+            id="tag-search"
+            placeholder="Search or create a tag"
+            autocomplete="off"
+            spellcheck="false"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="tag-options"
+            aria-label="Search or create a tag"
+          />
+        </div>
+        <ul class="select-options" id="tag-options" role="listbox" aria-multiselectable="true" aria-label="Tags"></ul>
       </div>
-      <ul class="menu suggestions hidden" id="tag-suggestions" role="listbox" aria-label="Tag suggestions"></ul>
-      <p class="sr-only" id="tag-hint">Press Enter or comma to add a tag. Backspace removes the last one.</p>
+      <p class="sr-only" aria-live="polite" id="tag-live"></p>
     </div>
 
     <p class="section-label">This page</p>
