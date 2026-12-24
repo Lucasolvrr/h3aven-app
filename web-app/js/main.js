@@ -5,7 +5,11 @@ import { ALLOW_PREVIEW_MODE } from './config.js';
 import { getSupabase } from './data/supabase.js';
 import { createCloudDriver } from './data/cloud-driver.js';
 import { createLocalDriver, clearLocalLibrary } from './data/local-driver.js';
-import { start, reload, state, setUser } from './data/store.js';
+import { start, reload, state, setUser, displayName } from './data/store.js';
+import {
+  listAccounts, rememberAccount, forgetActiveAccount, switchAccount, addAccount,
+  isAddingAccount, finishAddingAccount, cancelAddingAccount,
+} from './data/accounts.js';
 import { mountShell } from './ui/shell.js';
 import { showAuth, showRecovery, hideAuth, authMessage, hasPassword } from './ui/auth.js';
 import { toast, confirmDialog } from './ui/overlay.js';
@@ -24,7 +28,11 @@ function enterCloud(session) {
   if (activeUserId === session.user.id) return null; // token refresh, same person
   activeUserId = session.user.id;
   hideAuth();
-  return start({ driver: createCloudDriver(supabase), user: session.user, supabase });
+  finishAddingAccount();
+  const started = start({ driver: createCloudDriver(supabase), user: session.user, supabase });
+  // After start(), so displayName() reads this user.
+  rememberAccount(session.user, displayName());
+  return started;
 }
 
 /** options: { mode, email, notice } — see showAuth. */
@@ -93,9 +101,20 @@ function signedOut() {
   else signIn();
 }
 
+/** Signed out on purpose: drop this account, and open another one if there is one. */
+function leftAccount() {
+  forgetActiveAccount();
+  const next = listAccounts()[0];
+  if (next) switchAccount(next.slot);
+  else signedOut();
+}
+
 const app = {
   signIn,
   reload,
+  accounts: listAccounts,
+  switchAccount,
+  addAccount,
   signOut: async () => {
     signingOut = true;
     await supabase?.auth.signOut();
@@ -180,6 +199,9 @@ async function boot() {
     if (redirect?.type === 'recovery' && session && !redirect.error) return recover(session);
     if (session) enterCloud(session);
     else signedOut();
+    // A fresh slot opened by "Add account": ask for the new account right away;
+    // closing the dialog goes back to the account before.
+    if (!session && isAddingAccount()) signIn({ onDismiss: cancelAddingAccount });
     if (!redirect) return;
     if (redirect.error || !session) reportBrokenLink(redirect, Boolean(session));
     else if (ARRIVAL_TOAST[redirect.type]) toast(ARRIVAL_TOAST[redirect.type]);
@@ -192,7 +214,7 @@ async function boot() {
   supabase.auth.onAuthStateChange((event, next) => {
     if (event === 'INITIAL_SESSION') setTimeout(() => arrive(next), 0);
     else if (event === 'PASSWORD_RECOVERY') next && setTimeout(() => recover(next), 0);
-    else if (event === 'SIGNED_OUT') setTimeout(() => (signingOut ? ((signingOut = false), signedOut()) : sessionEnded()), 0);
+    else if (event === 'SIGNED_OUT') setTimeout(() => (signingOut ? ((signingOut = false), leftAccount()) : sessionEnded()), 0);
     else if (next && (event === 'SIGNED_IN' || event === 'USER_UPDATED') && !recovering) setTimeout(() => enterCloud(next), 0);
   });
 }

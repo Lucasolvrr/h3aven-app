@@ -83,11 +83,21 @@ export function hideAuth() {
  * over it (Escape, a click outside or the × close it). Otherwise — setting a
  * new password, or a build without preview mode — it takes the whole screen.
  */
-function mount(card, titleId, { dismissible = false } = {}) {
+function mount(card, titleId, { dismissible = false, onDismiss = null } = {}) {
   hideAuth();
   if (dismissible) {
-    card.prepend(h('button', { type: 'button', class: 'dialog-close auth-close', 'aria-label': 'Close', onClick: hideAuth }, iconEl('x', 16)));
-    sheet = openModal({ className: 'auth-modal', label: 'Sign in', content: card, onClose: () => (sheet = null) });
+    card.prepend(h('button', { type: 'button', class: 'dialog-close auth-close', 'aria-label': 'Close', onClick: () => sheet?.close() }, iconEl('x', 16)));
+    sheet = openModal({
+      className: 'auth-modal',
+      label: 'Sign in',
+      content: card,
+      // hideAuth() clears `sheet` before closing, so only the person closing it gets here with it set.
+      onClose: () => {
+        const dismissed = sheet !== null;
+        sheet = null;
+        if (dismissed) onDismiss?.();
+      },
+    });
     // Named by the visible title, so it follows the state (Sign in / Create account / …).
     sheet.panel.removeAttribute('aria-label');
     sheet.panel.setAttribute('aria-labelledby', titleId);
@@ -146,8 +156,9 @@ function busy(root, on) {
 /**
  * onPreview: when given, the app can be used without an account, so this opens as a closable modal.
  * mode: 'signin' | 'signup' | 'forgot'. notice: a message to show on arrival (e.g. an expired link).
+ * onDismiss: called when the person closes the modal without signing in.
  */
-export function showAuth({ supabase, onPreview, mode: startMode = 'signin', email: startEmail = '', notice = null }) {
+export function showAuth({ supabase, onPreview, mode: startMode = 'signin', email: startEmail = '', notice = null, onDismiss = null }) {
   let mode = startMode;
   let sentKind = null; // 'signup' | 'reset', for the "check your email" state
   let cooldownTimer = null;
@@ -362,7 +373,7 @@ export function showAuth({ supabase, onPreview, mode: startMode = 'signin', emai
   );
   render();
   if (notice) status.set(notice.text, notice);
-  mount(card, titleId, { dismissible: Boolean(onPreview) });
+  mount(card, titleId, { dismissible: Boolean(onPreview), onDismiss });
 }
 
 /** After a reset link: choose the new password. onDone() enters the app. */

@@ -23,6 +23,9 @@ export const STORAGE = {
   localLibrary: 'h3aven.local.v1',
   motion: 'h3aven.motion',
   onboarding: 'h3aven.onboarding',
+  accounts: 'h3aven.accounts',
+  activeAccount: 'h3aven.accounts.active',
+  addingFrom: 'h3aven.accounts.adding-from',
 };
 
 // The interface is written in English, so dates and numbers are formatted to match it.

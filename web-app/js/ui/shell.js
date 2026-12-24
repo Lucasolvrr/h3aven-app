@@ -399,10 +399,23 @@ export function mountShell(app) {
         );
     userButton.addEventListener('click', () => {
       if (!email) return app.signIn();
+      // Every account signed in on this browser; picking another reloads into it.
+      const accounts = app.accounts();
+      const listed = accounts.some((account) => account.email === email) ? accounts : [{ slot: null, email }, ...accounts];
       openMenu(userButton, [
-        { heading: email },
+        { heading: listed.length > 1 ? 'Accounts' : email },
+        ...(listed.length > 1
+          ? listed.map((account) => ({
+              label: account.email,
+              icon: 'user',
+              checked: account.email === email,
+              onSelect: () => account.email !== email && app.switchAccount(account.slot),
+            }))
+          : []),
+        { label: 'Add another account', icon: 'plus', onSelect: app.addAccount },
+        { separator: true },
         { label: 'Settings', icon: 'settings', onSelect: () => (location.hash = '#/settings') },
-        { label: 'Sign out', icon: 'log-out', onSelect: app.signOut },
+        { label: listed.length > 1 ? `Sign out of ${displayName() || email}` : 'Sign out', icon: 'log-out', onSelect: app.signOut },
       ]);
     });
     foot.replaceChildren(row({ href: '#/settings', icon: 'settings', label: 'Settings', active: activeKey === 'settings' }), userButton);
