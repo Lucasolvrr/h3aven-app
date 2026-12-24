@@ -175,7 +175,9 @@
 
 .section-lead { display: flex; flex: 1; min-width: 0; }
 .site-filters { position: relative; display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
-.site-track { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+/* overflow-x also clips vertically: 4px of padding (cancelled by the margin)
+   leaves room for the selected chip's ring and shadow. */
+.site-track { display: flex; gap: 4px; min-width: 0; margin: -4px; padding: 4px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
 .site-track::-webkit-scrollbar { display: none; }
 .site-filters.has-after .site-track { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
 .site-filters.has-before .site-track { -webkit-mask-image: linear-gradient(to right, transparent, #000 48px); mask-image: linear-gradient(to right, transparent, #000 48px); }
