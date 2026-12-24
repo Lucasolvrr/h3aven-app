@@ -280,6 +280,7 @@ body.popup { width: 380px; background: var(--panel); }
 .btn-primary:hover:not(:disabled) { background: #e2e2e2; }
 .btn-ghost { border: 1px solid var(--border-strong); background: var(--field); color: var(--text); }
 .btn-ghost:hover:not(:disabled) { background: var(--hover); }
+.btn-logo { width: 18px; height: 18px; border-radius: 5px; flex: none; }
 .btn:focus-visible,
 .ms-trigger:focus-visible,
 .ms-clear:focus-visible,
