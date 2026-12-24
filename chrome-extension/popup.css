@@ -209,8 +209,36 @@ body.popup { width: 380px; background: var(--panel); }
 .select-trigger[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 /* Opens upward: there is room above the collection row, and a menu hanging
    below the content would make Chrome grow the popup window while it's open. */
-.select-menu { bottom: calc(100% + 4px); right: auto; min-width: 220px; animation-name: menu-up; }
+.select-menu {
+  bottom: calc(100% + 4px);
+  right: auto;
+  width: 290px;
+  max-height: none;
+  overflow: hidden;
+  padding: 0;
+  animation-name: menu-up;
+}
 @keyframes menu-up { from { transform: translateY(4px) scale(0.98); opacity: 0; } }
+.select-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--border-strong); color: var(--text-3); }
+.select-search input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+}
+.select-search input::placeholder { color: var(--text-3); }
+.select-options { max-height: 228px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
+.option-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.option-parent { flex: none; max-width: 45%; overflow: hidden; color: var(--text-3); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.option-parent + .option-check, .option-label + .option-check { margin-left: auto; }
+.option-label + .option-parent { margin-left: auto; }
+.option-parent + .option-check { margin-left: 8px; }
+.option-empty { padding: 10px; color: var(--text-3); font-size: 13px; }
 
 /* Buttons */
 .actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }

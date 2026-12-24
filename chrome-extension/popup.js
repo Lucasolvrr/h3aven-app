@@ -415,29 +415,71 @@ function createTagField({ onSubmit }) {
 
 const INBOX = { categoryId: null, subcategoryId: null };
 
+// Case- and accent-insensitive, so "referencias" finds "Referências".
+const fold = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/**
+ * Collection picker: a search field (focused on open) over the list of
+ * collections and folders. With many folders, typing narrows the list; the
+ * arrow keys move through what is left and Enter picks.
+ */
 function createCollectionPicker() {
   const trigger = $('collection-trigger');
   const menu = $('collection-menu');
+  const search = $('collection-search');
+  const list = $('collection-options');
   let options = [{ ...INBOX, label: 'Inbox', hint: 'Sort it later from the app' }];
   let selected = 0;
-  let active = 0;
+  let visible = [0]; // indexes into options, in display order
+  let active = 0; // position in visible
+
+  const CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
   function paint() {
     $('collection-label').textContent = options[selected].label;
     $('collection-hint').textContent = options[selected].hint;
   }
 
-  function renderMenu() {
-    menu.replaceChildren(
-      ...options.map((option, index) => {
-        const item = el('li', `option${option.subcategoryId ? ' option-sub' : ''}`);
-        item.id = `collection-option-${index}`;
+  /** Everything when empty (as a tree); otherwise the matches, best first, as a flat list. */
+  function filter(query) {
+    const q = fold(query.trim());
+    if (!q) return options.map((_, index) => index);
+    const scored = [];
+    options.forEach((option, index) => {
+      const name = fold(option.name || option.label);
+      const parent = option.subcategoryId ? fold(option.parentName) : '';
+      let score = -1;
+      if (name.startsWith(q)) score = 0;
+      else if (name.split(/[\s/&-]+/).some((word) => word.startsWith(q))) score = 1;
+      else if (name.includes(q)) score = 2;
+      else if (parent.includes(q)) score = 3; // every folder of a matching collection
+      if (score >= 0) scored.push({ index, score });
+    });
+    return scored.sort((a, b) => a.score - b.score || a.index - b.index).map((entry) => entry.index);
+  }
+
+  function render() {
+    const query = search.value.trim();
+    visible = filter(query);
+    const flat = Boolean(query);
+    if (!visible.length) {
+      list.replaceChildren(el('li', 'option-empty', `No collection or folder matches \u201C${query}\u201D`));
+      search.removeAttribute('aria-activedescendant');
+      return;
+    }
+    list.replaceChildren(
+      ...visible.map((index, position) => {
+        const option = options[index];
+        const item = el('li', `option${option.subcategoryId && !flat ? ' option-sub' : ''}`);
+        item.id = `collection-option-${position}`;
         item.setAttribute('role', 'option');
         item.setAttribute('aria-selected', String(index === selected));
-        item.append(el('span', '', option.subcategoryId ? option.name : option.label));
+        item.append(el('span', 'option-label', option.subcategoryId ? option.name : option.label));
+        // In search results a folder shows which collection it belongs to.
+        if (flat && option.subcategoryId) item.append(el('span', 'option-parent', option.parentName));
         if (index === selected) {
           const check = el('span', 'option-check');
-          check.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+          check.innerHTML = CHECK;
           item.append(check);
         }
         item.addEventListener('mousedown', (event) => event.preventDefault());
@@ -449,22 +491,30 @@ function createCollectionPicker() {
   }
 
   function highlight() {
-    [...menu.children].forEach((item, index) => item.classList.toggle('is-active', index === active));
-    menu.setAttribute('aria-activedescendant', `collection-option-${active}`);
-    menu.children[active]?.scrollIntoView({ block: 'nearest' });
+    [...list.children].forEach((item, position) => item.classList.toggle('is-active', position === active));
+    search.setAttribute('aria-activedescendant', `collection-option-${active}`);
+    list.children[active]?.scrollIntoView({ block: 'nearest' });
   }
 
   function open() {
-    active = selected;
-    renderMenu();
+    search.value = '';
+    // The menu opens upward; keep the search field inside the popup by giving
+    // the list only the room left above the trigger (minus the field itself).
+    const room = trigger.getBoundingClientRect().top - 12 - 44;
+    list.style.maxHeight = `${Math.max(120, Math.min(228, room))}px`;
+    render();
+    active = Math.max(0, visible.indexOf(selected));
+    highlight();
     menu.classList.remove('hidden');
     trigger.setAttribute('aria-expanded', 'true');
-    menu.focus();
+    search.setAttribute('aria-expanded', 'true');
+    search.focus();
   }
 
   function close({ focus = true } = {}) {
     menu.classList.add('hidden');
     trigger.setAttribute('aria-expanded', 'false');
+    search.setAttribute('aria-expanded', 'false');
     if (focus) trigger.focus();
   }
 
@@ -476,7 +526,7 @@ function createCollectionPicker() {
     chrome.storage.local.set({ last_collection: { categoryId, subcategoryId } });
   }
 
-  // Keep focus on the open menu while pressing the trigger, so its blur
+  // Keep focus in the search field while pressing the trigger, so its blur
   // doesn't close the menu just before the click toggles it open again.
   trigger.addEventListener('mousedown', (event) => event.preventDefault());
   trigger.addEventListener('click', () => (menu.classList.contains('hidden') ? open() : close()));
@@ -487,42 +537,44 @@ function createCollectionPicker() {
     }
   });
 
-  function typeahead(letter) {
-    const order = [...options.keys()].map((i) => (active + 1 + i) % options.length);
-    return order.find((i) => (options[i].name || options[i].label).toLowerCase().startsWith(letter));
-  }
+  search.addEventListener('input', () => {
+    active = 0;
+    render();
+  });
 
-  menu.addEventListener('keydown', (event) => {
+  search.addEventListener('keydown', (event) => {
     const { key } = event;
-    if (key === 'Enter' || key === ' ') {
+    if (key === 'Enter') {
       event.preventDefault();
-      pick(active);
+      if (visible.length) pick(visible[active]);
       return;
     }
     if (key === 'Escape') {
+      // Clear first; a second Escape closes the menu.
       event.preventDefault();
       event.stopPropagation();
-      close();
+      if (search.value) {
+        search.value = '';
+        active = 0;
+        render();
+      } else close();
       return;
     }
     if (key === 'Tab') {
       close({ focus: false });
       return;
     }
-
-    let next = active;
-    if (key === 'ArrowDown') next = (active + 1) % options.length;
-    else if (key === 'ArrowUp') next = (active - 1 + options.length) % options.length;
-    else if (key === 'Home') next = 0;
-    else if (key === 'End') next = options.length - 1;
-    else if (key.length === 1) next = typeahead(key.toLowerCase()) ?? active;
+    if (!visible.length) return;
+    if (key === 'ArrowDown') active = (active + 1) % visible.length;
+    else if (key === 'ArrowUp') active = (active - 1 + visible.length) % visible.length;
     else return;
-
     event.preventDefault();
-    active = next;
     highlight();
   });
-  menu.addEventListener('blur', () => close({ focus: false }));
+
+  menu.addEventListener('focusout', (event) => {
+    if (!menu.contains(event.relatedTarget)) close({ focus: false });
+  });
 
   return {
     setCollections(categories, subcategories, last) {
@@ -530,7 +582,14 @@ function createCollectionPicker() {
       for (const category of categories) {
         options.push({ categoryId: category.id, subcategoryId: null, label: category.name, name: category.name, hint: `Saved to ${category.name}` });
         for (const sub of subcategories.filter((s) => s.category_id === category.id)) {
-          options.push({ categoryId: category.id, subcategoryId: sub.id, label: `${category.name} / ${sub.name}`, name: sub.name, hint: `${category.name} › ${sub.name}` });
+          options.push({
+            categoryId: category.id,
+            subcategoryId: sub.id,
+            label: `${category.name} / ${sub.name}`,
+            name: sub.name,
+            parentName: category.name,
+            hint: `${category.name} › ${sub.name}`,
+          });
         }
       }
       // Reopen where the last bookmark went, if that collection still exists.

@@ -67,7 +67,24 @@
               <span id="collection-label">Inbox</span>
               <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </button>
-            <ul class="menu select-menu hidden" id="collection-menu" role="listbox" aria-label="Collection" tabindex="-1"></ul>
+            <div class="menu select-menu hidden" id="collection-menu">
+              <div class="select-search">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                <input
+                  type="text"
+                  id="collection-search"
+                  placeholder="Find a collection or folder"
+                  autocomplete="off"
+                  spellcheck="false"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded="false"
+                  aria-controls="collection-options"
+                  aria-label="Find a collection or folder"
+                />
+              </div>
+              <ul class="select-options" id="collection-options" role="listbox" aria-label="Collection"></ul>
+            </div>
           </div>
           <span class="row-sub" id="collection-hint">Sort it later from the app</span>
         </div>
