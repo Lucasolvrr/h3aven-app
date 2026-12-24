@@ -10,7 +10,7 @@
 // be reloaded, bookmarked and walked through with back/forward.
 
 import { STORAGE } from '../config.js';
-import { h, readJson, writeJson, debounce, ambientMotion } from '../lib/dom.js';
+import { h, readJson, writeJson, debounce, ambientMotion, isMac, modKey } from '../lib/dom.js';
 import { iconEl } from '../lib/icons.js';
 import { state, select } from '../data/store.js';
 
@@ -146,14 +146,16 @@ export function mountSearchDock(host, { getRoute, onLiveQuery, createActions }) 
   const input = h('input', {
     class: 'dock-input', type: 'text', role: 'combobox', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search',
     placeholder: 'Search your library…', 'aria-label': 'Search your library', 'aria-expanded': 'false', 'aria-autocomplete': 'list',
-    'aria-describedby': 'dock-hint',
+    'aria-describedby': 'dock-hint', 'aria-keyshortcuts': isMac ? 'Meta+K' : 'Control+K',
   });
   const chipRow = h('div', { class: 'dock-chips' });
   const hint = livePlaceholder();
   const field = h('span', { class: 'dock-field' }, input, hint.el);
   // Settings can pause looping motion; the rotating hint follows at once.
   window.addEventListener('h3aven:motion', () => paintChips());
-  const bar = h('div', { class: 'dock-bar glass' }, iconEl('search', 20, 'dock-lead'), chipRow, field);
+  // The shortcut that opens the search, shown while the bar is idle.
+  const shortcut = h('span', { class: 'dock-kbd', 'aria-hidden': 'true' }, h('kbd', null, modKey), h('kbd', null, 'K'));
+  const bar = h('div', { class: 'dock-bar glass' }, iconEl('search', 20, 'dock-lead'), chipRow, field, shortcut);
   const announcer = h('span', { class: 'sr-only', 'aria-live': 'polite' });
   const createBtn = h(
     'button',

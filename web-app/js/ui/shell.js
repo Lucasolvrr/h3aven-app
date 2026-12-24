@@ -594,9 +594,12 @@ export function mountShell(app) {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !hasOpenModal()) {
       event.preventDefault();
       toggleSidebar();
-    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    } else if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       showPalette();
+    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !hasOpenModal()) {
+      event.preventDefault();
+      dock.focus();
     } else if (event.key === '/' && !typing && !hasOpenModal()) {
       event.preventDefault();
       dock.focus();

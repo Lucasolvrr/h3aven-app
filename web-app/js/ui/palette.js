@@ -1,4 +1,4 @@
-// Command palette (Ctrl/Cmd + K): find any bookmark, jump anywhere, create
+// Command palette (Ctrl/Cmd + Shift + K): find any bookmark, jump anywhere, create
 // things and run actions without touching the mouse.
 
 import { STORAGE } from '../config.js';
