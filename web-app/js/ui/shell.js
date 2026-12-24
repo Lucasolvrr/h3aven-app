@@ -368,10 +368,8 @@ export function mountShell(app) {
     playToggle();
 
     // The account photo from Google when there is one, else the initial.
-    const avatar = (name) => {
-      const box = h('span', { class: 'sb-avatar' }, name[0].toUpperCase());
-      const meta = state.user?.user_metadata || {};
-      const photo = meta.avatar_url || meta.picture;
+    const avatar = (name, photo = state.user?.user_metadata?.avatar_url || state.user?.user_metadata?.picture, className = 'sb-avatar') => {
+      const box = h('span', { class: className }, name[0].toUpperCase());
       if (photo) {
         const img = h('img', { src: photo, alt: '', referrerpolicy: 'no-referrer' });
         img.addEventListener('load', () => box.replaceChildren(img));
@@ -399,24 +397,32 @@ export function mountShell(app) {
         );
     userButton.addEventListener('click', () => {
       if (!email) return app.signIn();
-      // Every account signed in on this browser; picking another reloads into it.
+      // Like X/Twitter's account switcher: every account signed in on this
+      // browser (the current one ticked), then add and sign out. Picking
+      // another account reloads the app into it.
+      const name = displayName() || email.split('@')[0];
       const accounts = app.accounts();
       const listed = accounts.some((account) => account.email === email) ? accounts : [{ slot: null, email }, ...accounts];
-      openMenu(userButton, [
-        { heading: listed.length > 1 ? 'Accounts' : email },
-        ...(listed.length > 1
-          ? listed.map((account) => ({
-              label: account.email,
-              icon: 'user',
-              checked: account.email === email,
-              onSelect: () => account.email !== email && app.switchAccount(account.slot),
-            }))
-          : []),
-        { label: 'Add another account', icon: 'plus', onSelect: app.addAccount },
-        { separator: true },
-        { label: 'Settings', icon: 'settings', onSelect: () => (location.hash = '#/settings') },
-        { label: listed.length > 1 ? `Sign out of ${displayName() || email}` : 'Sign out', icon: 'log-out', onSelect: app.signOut },
-      ]);
+      openMenu(
+        userButton,
+        [
+          ...listed.map((account) => {
+            const current = account.email === email;
+            const label = current ? name : account.name || account.email.split('@')[0];
+            return {
+              label,
+              sub: account.email,
+              media: avatar(label, current ? undefined : account.avatar, 'sb-avatar menu-avatar'),
+              checked: current,
+              onSelect: () => !current && app.switchAccount(account.slot),
+            };
+          }),
+          { separator: true },
+          { label: 'Add an existing account', onSelect: app.addAccount },
+          { label: `Sign out of ${name}`, onSelect: app.signOut },
+        ],
+        { className: 'account-menu' }
+      );
     });
     foot.replaceChildren(row({ href: '#/settings', icon: 'settings', label: 'Settings', active: activeKey === 'settings' }), userButton);
   }

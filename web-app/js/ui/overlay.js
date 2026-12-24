@@ -139,9 +139,9 @@ export function closeMenu() {
  *   input: { placeholder, onSubmit(value) } — a text field; onSubmit may return an item to add above it
  *   heading / separator
  */
-export function openMenu(anchor, items, { align = 'start' } = {}) {
+export function openMenu(anchor, items, { align = 'start', className = '' } = {}) {
   closeMenu();
-  const menu = h('div', { class: 'menu', role: 'menu' });
+  const menu = h('div', { class: `menu${className ? ` ${className}` : ''}`, role: 'menu' });
 
   const renderItem = (item) => {
     if (item.separator) return h('div', { class: 'menu-sep', role: 'separator' });
@@ -166,7 +166,7 @@ export function openMenu(anchor, items, { align = 'start' } = {}) {
         type: 'button',
         role: item.checkbox ? 'menuitemcheckbox' : 'menuitem',
         'aria-checked': item.checkbox ? String(Boolean(item.checked)) : null,
-        class: `menu-item${item.danger ? ' is-danger' : ''}${item.indent ? ' is-indent' : ''}${item.checkbox ? ' is-checkbox' : ''}`,
+        class: `menu-item${item.danger ? ' is-danger' : ''}${item.indent ? ' is-indent' : ''}${item.checkbox ? ' is-checkbox' : ''}${item.sub ? ' has-sub' : ''}`,
         disabled: item.disabled,
         onClick: () => {
           if (item.checkbox) {
@@ -179,8 +179,11 @@ export function openMenu(anchor, items, { align = 'start' } = {}) {
           item.onSelect?.();
         },
       },
-      item.checkbox ? h('span', { class: 'menu-box', 'aria-hidden': 'true' }, iconEl('check', 11)) : item.icon && iconEl(item.icon, 15),
-      h('span', { class: 'menu-text' }, item.label),
+      // media: an element in place of the icon (an avatar, say); sub: a second, quieter line.
+      item.media || (item.checkbox ? h('span', { class: 'menu-box', 'aria-hidden': 'true' }, iconEl('check', 11)) : item.icon && iconEl(item.icon, 15)),
+      item.sub
+        ? h('span', { class: 'menu-text' }, h('span', { class: 'menu-title' }, item.label), h('span', { class: 'menu-sub' }, item.sub))
+        : h('span', { class: 'menu-text' }, item.label),
       item.hint && h('span', { class: 'menu-hint' }, item.hint),
       !item.checkbox && item.checked && iconEl('check', 14, 'menu-tick')
     );
